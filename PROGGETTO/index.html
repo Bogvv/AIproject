@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="it">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Corridore</title>
+    <!-- carica i file JS nell'ordine corretto: prima le classi usate dalle altre, poi le classi che le usano -->
+    <script src="js/Environment.js"></script>   <!-- classe Environment: gestisce la mappa e gli ostacoli -->
+    <script src="js/Obstacle.js"></script>       <!-- classe Obstacle: rappresenta un singolo ostacolo -->
+    <script src="js/Automaton.js"></script>      <!-- classe Automaton: implementa l'algoritmo A* per trovare i percorsi -->
+    <script src="js/State.js"></script>          <!-- classe State: rappresenta una cella nella ricerca A* -->
+    <script src="js/GameArea.js"></script>       <!-- classe GameArea: gestisce il canvas e il game loop -->
+    <script src="js/Component.js"></script>      <!-- classe Component: rappresenta tutti gli oggetti del gioco (player, guardie, ostacoli) -->
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <p>Usa le frecce o wasd per muoverti (verde). Raggiungi la cella gialla. Evita le guardie rosse.</p>
+
+    <div id="cronometro">00:00</div>    <!-- div che mostra il tempo trascorso, aggiornato ogni 100ms -->
+    <div id="warningPercorso">Stai uscendo dal percorso ottimale! Tempo x1.5</div>  <!-- avviso mostrato quando il player è fuori dal percorso A*, normalmente nascosto via CSS -->
+
+    <!-- schermata di game over, nascosta all'inizio con display:none -->
+    <div id="schermataGameOver" style="display:none; margin-top:20px;">
+        <h2>Sei stato scoperto!</h2>
+        <p>Una guardia ti ha visto.</p>
+        <button onclick="location.reload()">Riprova</button>   <!-- ricarica la pagina per ricominciare -->
+    </div>
+
+    <!-- schermata di vittoria, nascosta all'inizio con display:none -->
+    <div id="schermataVittoria" style="display:none; margin-top:20px;">
+        <h2>Hai raggiunto l'uscita!</h2>
+        <button onclick="location.reload()">Gioca ancora</button>   <!-- ricarica la pagina per ricominciare -->
+        <p id="tempoFinale"></p>    <!-- paragrafo vuoto che verrà riempito con il tempo finale quando si vince -->
+    </div>
+
+    <script>
+        // ========== 1. CREAZIONE AMBIENTE ==========
+        let env = new Environment(20, 20);  // crea una mappa 20x20 celle
+
+        // aggiunge tutti gli ostacoli (muri) alla mappa
+        // ogni Obstacle riceve: x, y (cella in alto a sinistra), larghezza, altezza (in celle)
+        env.addObstacle(new Obstacle(2, 0, 1, 3));
+        env.addObstacle(new Obstacle(4, 1, 4, 1));
+        env.addObstacle(new Obstacle(9, 0, 1, 2));
+        env.addObstacle(new Obstacle(11, 1, 3, 1));
+        env.addObstacle(new Obstacle(15, 0, 2, 3));
+        env.addObstacle(new Obstacle(5, 3, 2, 1));
+        env.addObstacle(new Obstacle(12, 3, 2, 2));
+
+        env.addObstacle(new Obstacle(0, 4, 1, 3));
+        env.addObstacle(new Obstacle(3, 4, 1, 3));
+        env.addObstacle(new Obstacle(7, 4, 3, 1));
+        env.addObstacle(new Obstacle(11, 4, 1, 3));
+        env.addObstacle(new Obstacle(14, 4, 3, 1));
+        env.addObstacle(new Obstacle(17, 3, 1, 3));
+        env.addObstacle(new Obstacle(5, 6, 2, 1));
+        env.addObstacle(new Obstacle(9, 6, 2, 2));
+
+        env.addObstacle(new Obstacle(0, 8, 3, 1));
+        env.addObstacle(new Obstacle(4, 7, 1, 3));
+        env.addObstacle(new Obstacle(6, 8, 3, 1));
+        env.addObstacle(new Obstacle(13, 7, 1, 4));
+        env.addObstacle(new Obstacle(15, 8, 3, 1));
+        env.addObstacle(new Obstacle(1, 10, 4, 1));
+        env.addObstacle(new Obstacle(7, 10, 2, 1));
+        env.addObstacle(new Obstacle(10, 9, 2, 2));
+        env.addObstacle(new Obstacle(16, 10, 2, 2));
+
+        env.addObstacle(new Obstacle(0, 12, 1, 3));
+        env.addObstacle(new Obstacle(2, 11, 3, 1));
+        env.addObstacle(new Obstacle(6, 12, 1, 3));
+        env.addObstacle(new Obstacle(8, 11, 4, 1));
+        env.addObstacle(new Obstacle(14, 11, 2, 1));
+        env.addObstacle(new Obstacle(4, 13, 2, 2));
+        env.addObstacle(new Obstacle(10, 13, 1, 3));
+        env.addObstacle(new Obstacle(16, 12, 1, 3));
+
+        env.addObstacle(new Obstacle(1, 15, 2, 1));
+        env.addObstacle(new Obstacle(7, 15, 3, 1));
+        env.addObstacle(new Obstacle(12, 15, 2, 2));
+        env.addObstacle(new Obstacle(2, 17, 4, 1));
+        env.addObstacle(new Obstacle(8, 17, 3, 1));
+        env.addObstacle(new Obstacle(14, 17, 3, 1));
+        env.addObstacle(new Obstacle(0, 19, 5, 1));
+        env.addObstacle(new Obstacle(9, 19, 5, 1));
+
+        // ========== 2. COSTANTI ==========
+        const GOAL_X = 19;  // colonna della cella obiettivo (angolo in basso a destra)
+        const GOAL_Y = 15;  // riga della cella obiettivo
+        const PPS = 30;     // Pixels Per State: ogni cella misura 30x30 pixel
+
+        // ========== 3. CREAZIONE GAME AREA ==========
+        const ga = new GameArea(20, 20, PPS);   // crea il canvas 600x600px e avvia il game loop (setInterval ogni 16ms)
+
+        // ========== 4. CALCOLO PERCORSI A* PER LE GUARDIE ==========
+        let auto1 = new Automaton(6, 0, env, 6, 5);    // crea un Automaton per la guardia 1: parte da (6,0), deve arrivare a (6,5)
+        let path1 = auto1.aStar();                      // calcola il percorso ottimale con A* → array di State
+
+        let auto2 = new Automaton(5, 8, env, 12, 8);   // guardia 2: da (5,8) a (12,8)
+        let path2 = auto2.aStar();
+
+        let auto3 = new Automaton(3, 14, env, 11, 14); // guardia 3: da (3,14) a (11,14)
+        let path3 = auto3.aStar();
+
+        // ========== 5. CALCOLO PERCORSO A* PER IL PLAYER ==========
+        let autoPlayer = new Automaton(0, 0, env, GOAL_X, GOAL_Y); // calcola il percorso ottimale dall'inizio (0,0) al goal
+        let playerPath = autoPlayer.aStar();                        // array di State che rappresenta il percorso verde suggerito
+
+        ga.paths = [playerPath];    // salva il percorso in ga.paths così updateGameArea() sa cosa disegnare in verde
+
+        // ========== 6. AGGIUNTA COMPONENTI ALLA GAME AREA ==========
+
+        // aggiunge gli ostacoli come Component blu (non si muovono, speedX e speedY = 0)
+        for (let obstacle of env.obstacles) {
+            ga.addComponent(new Component(
+                obstacle.width * PPS,   // larghezza in pixel
+                obstacle.height * PPS,  // altezza in pixel
+                0, 0,                   // velocità zero: non si muovono
+                obstacle.x * PPS,       // posizione X in pixel
+                obstacle.y * PPS,       // posizione Y in pixel
+                "blue",                 // colore blu = ostacolo
+                ga.context
+            ));
+        }
+
+        // aggiunge il goal come Component giallo (non si muove)
+        ga.addComponent(new Component(PPS, PPS, 0, 0, GOAL_X * PPS, GOAL_Y * PPS, "yellow", ga.context));
+
+        // crea la guardia 1 come Component rosso con speedX e speedY = 2 (si muove di 2px per frame)
+        let guard1 = new Component(PPS, PPS, 2, 2, 6 * PPS, 0 * PPS, "red", ga.context);
+        guard1.myPath = path1;  // assegna il percorso A* alla guardia, così newPos() sa dove muoverla
+        ga.addComponent(guard1);
+
+        // crea la guardia 2
+        let guard2 = new Component(PPS, PPS, 2, 2, 5 * PPS, 8 * PPS, "red", ga.context);
+        guard2.myPath = path2;
+        ga.addComponent(guard2);
+
+        // crea la guardia 3
+        let guard3 = new Component(PPS, PPS, 2, 2, 3 * PPS, 14 * PPS, "red", ga.context);
+        guard3.myPath = path3;
+        ga.addComponent(guard3);
+
+        // crea il player come Component verde (non si muove da solo, risponde ai tasti)
+        let player = new Component(PPS, PPS, 0, 0, 0, 0, "green", ga.context);
+        ga.addComponent(player);
+
+        // ========== 7. GESTIONE INPUT TASTIERA ==========
+        // ascolta i tasti premuti e imposta nextDX/nextDY del player
+        // newPos() leggerà questi valori al prossimo frame e sposterà il player di una cella
+        document.addEventListener("keydown", function (event) {
+            if (event.key === "ArrowUp") { player.nextDY = -1; }    // freccia su: muovi in su (Y diminuisce)
+            if (event.key === "ArrowDown") { player.nextDY = 1; }   // freccia giù: muovi in giù (Y aumenta)
+            if (event.key === "ArrowLeft") { player.nextDX = -1; }  // freccia sinistra: muovi a sinistra
+            if (event.key === "ArrowRight") { player.nextDX = 1; }  // freccia destra: muovi a destra
+            if (event.key === "w") { player.nextDY = -1; }          // W: muovi in su (alternativa WASD)
+            if (event.key === "s") { player.nextDY = 1; }           // S: muovi in giù
+            if (event.key === "a") { player.nextDX = -1; }          // A: muovi a sinistra
+            if (event.key === "d") { player.nextDX = 1; }           // D: muovi a destra
+        });
+
+        // ========== 8. CRONOMETRO ==========
+        let tempo = 0;          // contatore in decimi di secondo
+        let moltiplicatore = 1; // velocità del timer: 1 sul percorso, 1.5 fuori percorso
+        const intervalCronometro = setInterval(() => {
+            tempo += moltiplicatore;    // ogni 100ms aggiunge 1 (o 1.5 se fuori percorso)
+            let ss = String(Math.floor(tempo / 10)).padStart(2, '0');   // calcola i secondi interi e li formatta con almeno 2 cifre (es. "03")
+            let ds = String(tempo % 10);    // calcola il decimo di secondo rimanente (es. "7")
+            document.getElementById("cronometro").textContent = ss + "." + ds + "s";   // aggiorna il testo del cronometro (es. "03.7s")
+        }, 100); // eseguito ogni 100ms (10 volte al secondo)
+
+        // ========== 9. FUNZIONE HELPER PER IL PERCORSO ==========
+        // restituisce true se la cella (px, py) fa parte del percorso A* del player
+        function isOnPath(px, py) {
+            for (let state of playerPath) {
+                if (state.x === px && state.y === py) return true;  // trovata la cella nel percorso
+            }
+            return false;   // cella non trovata nel percorso
+        }
+
+        // ========== 10. SOVRASCRITTURA DI updateGameArea() ==========
+        // questa funzione sostituisce quella definita in GameArea.js
+        // aggiunge la logica di vittoria, sconfitta e il controllo del percorso
+        // IMPORTANTE: setInterval in start() usa una arrow function, quindi trova QUESTA versione aggiornata
+        ga.updateGameArea = function () {
+            ga.clear();     // cancella il canvas
+
+            // disegna i raggi di visione di tutte le guardie (componenti rossi)
+            for (const component of ga.components) {
+                if (component.color === "red") {
+                    ga.drawVision(component);
+                }
+            }
+
+            // disegna il percorso A* del player in verde semitrasparente
+            ga.context.fillStyle = "rgba(0, 255, 0, 0.2)";
+            for (let path of ga.paths) {
+                for (let state of path) {
+                    ga.context.fillRect(state.x * PPS, state.y * PPS, PPS, PPS);
+                }
+            }
+
+            // aggiorna e ridisegna tutti i componenti
+            for (const component of ga.components) {
+                component.update();
+            }
+
+            // ---- CONTROLLO PERCORSO ----
+            // controlla se il player è sulla cella giusta del percorso A*
+            let sulPercorso = isOnPath(player.x / PPS, player.y / PPS);    // converte da pixel a celle e controlla
+            moltiplicatore = sulPercorso ? 1 : 1.5;     // se è fuori percorso, il tempo scorre più veloce (x1.5)
+            document.getElementById("warningPercorso").style.display = sulPercorso ? "none" : "block";  // mostra/nasconde l'avviso
+
+            // ---- CONTROLLO GAME OVER ----
+            // per ogni guardia controlla se vede il player
+            let guards = [guard1, guard2, guard3];
+            for (let guard of guards) {
+                if (guard.seesPlayer(player)) {             // chiama seesPlayer() definito in Component.js
+                    clearInterval(ga.interval);             // ferma il game loop (setInterval di GameArea)
+                    clearInterval(intervalCronometro);      // ferma il cronometro
+                    document.getElementById("schermataGameOver").style.display = "block";   // mostra la schermata di game over
+                    return;     // esce subito dalla funzione, non controlla altro
+                }
+            }
+
+            // ---- CONTROLLO VITTORIA ----
+            // controlla se il player ha raggiunto il goal (stessa cella)
+            if (player.x / PPS === GOAL_X && player.y / PPS === GOAL_Y) {
+                clearInterval(ga.interval);         // ferma il game loop
+                clearInterval(intervalCronometro);  // ferma il cronometro
+                document.getElementById("tempoFinale").textContent =
+                    "Tempo: " + document.getElementById("cronometro").textContent.replace("", "");  // scrive il tempo finale nella schermata di vittoria
+                document.getElementById("schermataVittoria").style.display = "block";  // mostra la schermata di vittoria
+            }
+        };
+
+    </script>
+</body>
+
+</html>

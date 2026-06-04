@@ -1,0 +1,357 @@
+/* ============================================
+   CORRIDORE — Dark Tactical Stealth UI
+   Aesthetic: Cyberpunk / Military Night Ops
+   ============================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap');
+
+/* ── CSS Variables ── */
+:root {
+  --bg:           #080c10;
+  --bg-panel:     #0d1117;
+  --bg-card:      #111820;
+  --border:       #1e3a4a;
+  --border-glow:  #0af0c0;
+
+  --green:        #00ff9f;
+  --green-dim:    #00c97a;
+  --green-glow:   rgba(0, 255, 159, 0.35);
+
+  --red:          #ff3b5c;
+  --red-dim:      #c0162e;
+  --red-glow:     rgba(255, 59, 92, 0.35);
+
+  --yellow:       #ffe44d;
+  --yellow-glow:  rgba(255, 228, 77, 0.4);
+
+  --blue:         #1e90b0;
+  --cyan:         #00e0ff;
+  --text:         #c8dde8;
+  --text-dim:     #5b7b8c;
+
+  --font-ui:      'Orbitron', monospace;
+  --font-mono:    'Share Tech Mono', monospace;
+  --radius:       4px;
+  --transition:   0.2s ease;
+}
+
+/* ── Reset & Base ── */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-size: 16px;
+  background: var(--bg);
+}
+
+body {
+  font-family: var(--font-mono);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 24px 20px 40px;
+  overflow-x: hidden;
+
+  /* subtle scanline overlay */
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0, 255, 159, 0.015) 2px,
+      rgba(0, 255, 159, 0.015) 4px
+    );
+}
+
+/* ── Header / Title ── */
+body::before {
+  content: "◈ CORRIDORE ◈";
+  display: block;
+  font-family: var(--font-ui);
+  font-weight: 900;
+  font-size: clamp(1.2rem, 3vw, 1.8rem);
+  letter-spacing: 0.25em;
+  color: var(--green);
+  text-shadow:
+    0 0 8px var(--green),
+    0 0 22px var(--green-glow),
+    0 0 50px rgba(0, 255, 159, 0.15);
+  text-align: center;
+  padding: 0 0 16px;
+  width: 100%;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 20px;
+  animation: flicker 8s infinite;
+}
+
+@keyframes flicker {
+  0%, 95%, 100%   { opacity: 1; }
+  96%             { opacity: 0.85; }
+  97%             { opacity: 1; }
+  98%             { opacity: 0.9; }
+  99%             { opacity: 1; }
+}
+
+/* ── Instruction Bar ── */
+p {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--cyan);
+  padding: 8px 16px;
+  border-radius: var(--radius);
+  margin-bottom: 18px;
+  max-width: 520px;
+  text-align: center;
+  line-height: 1.6;
+}
+
+/* Highlight colors in instructions */
+p::before {
+  content: "▸ ";
+  color: var(--cyan);
+}
+
+/* ── Canvas (Game Grid) ── */
+canvas {
+  display: block;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow:
+    0 0 0 1px rgba(0, 224, 255, 0.08),
+    0 0 20px rgba(0, 224, 255, 0.12),
+    0 0 60px rgba(0, 0, 0, 0.8),
+    inset 0 0 30px rgba(0, 0, 0, 0.4);
+  image-rendering: pixelated;
+  background: #06090d;
+  margin-bottom: 20px;
+  transition: box-shadow var(--transition);
+}
+
+canvas:hover {
+  box-shadow:
+    0 0 0 1px rgba(0, 224, 255, 0.15),
+    0 0 30px rgba(0, 224, 255, 0.18),
+    0 0 80px rgba(0, 0, 0, 0.9);
+}
+
+/* ── Overlay Screens (Game Over / Victory) ── */
+#schermataGameOver,
+#schermataVittoria {
+  margin-top: 0;
+  padding: 28px 36px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  text-align: center;
+  max-width: 340px;
+  width: 100%;
+  animation: slideIn 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateY(20px) scale(0.96); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* decorative top border accent */
+#schermataGameOver::before,
+#schermataVittoria::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+}
+
+#schermataGameOver {
+  border-color: var(--red-dim);
+  box-shadow: 0 0 30px rgba(255, 59, 92, 0.15), 0 0 80px rgba(0,0,0,0.6);
+}
+
+#schermataGameOver::before {
+  background: linear-gradient(90deg, transparent, var(--red), transparent);
+}
+
+#schermataVittoria {
+  border-color: var(--green-dim);
+  box-shadow: 0 0 30px var(--green-glow), 0 0 80px rgba(0,0,0,0.6);
+}
+
+#schermataVittoria::before {
+  background: linear-gradient(90deg, transparent, var(--green), transparent);
+}
+
+/* ── Overlay Headings ── */
+#schermataGameOver h2 {
+  font-family: var(--font-ui);
+  font-size: 1.15rem;
+  letter-spacing: 0.1em;
+  color: var(--red);
+  text-shadow: 0 0 10px var(--red-glow), 0 0 25px var(--red-glow);
+  margin-bottom: 10px;
+  animation: pulse-red 1.6s ease-in-out infinite;
+}
+
+@keyframes pulse-red {
+  0%, 100% { text-shadow: 0 0 10px var(--red-glow), 0 0 25px var(--red-glow); }
+  50%       { text-shadow: 0 0 16px var(--red), 0 0 40px var(--red-glow); }
+}
+
+#schermataVittoria h2 {
+  font-family: var(--font-ui);
+  font-size: 1.15rem;
+  letter-spacing: 0.1em;
+  color: var(--green);
+  text-shadow: 0 0 10px var(--green-glow), 0 0 25px var(--green-glow);
+  margin-bottom: 10px;
+  animation: pulse-green 2s ease-in-out infinite;
+}
+
+@keyframes pulse-green {
+  0%, 100% { text-shadow: 0 0 10px var(--green-glow), 0 0 25px var(--green-glow); }
+  50%       { text-shadow: 0 0 18px var(--green), 0 0 45px var(--green-glow); }
+}
+
+/* ── Overlay Paragraphs ── */
+#schermataGameOver p,
+#schermataVittoria p {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+  border: none;
+  border-left: none;
+  background: transparent;
+  letter-spacing: 0.04em;
+  margin-bottom: 20px;
+  padding: 0;
+}
+
+#schermataGameOver p::before,
+#schermataVittoria p::before {
+  content: '';
+}
+
+/* ── Buttons ── */
+button {
+  font-family: var(--font-ui);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  padding: 10px 28px;
+  border-radius: var(--radius);
+  border: 1px solid;
+  cursor: pointer;
+  transition: all var(--transition);
+  position: relative;
+  overflow: hidden;
+}
+
+button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(255,255,255,0.06);
+  opacity: 0;
+  transition: opacity var(--transition);
+}
+
+button:hover::after { opacity: 1; }
+
+button:active {
+  transform: scale(0.97);
+}
+
+/* Game Over button — red */
+#schermataGameOver button {
+  color: var(--red);
+  border-color: var(--red-dim);
+  background: rgba(255, 59, 92, 0.08);
+  box-shadow: 0 0 10px rgba(255, 59, 92, 0.1);
+}
+
+#schermataGameOver button:hover {
+  background: rgba(255, 59, 92, 0.18);
+  box-shadow: 0 0 18px rgba(255, 59, 92, 0.25);
+  border-color: var(--red);
+}
+
+/* Victory button — green */
+#schermataVittoria button {
+  color: var(--green);
+  border-color: var(--green-dim);
+  background: rgba(0, 255, 159, 0.08);
+  box-shadow: 0 0 10px rgba(0, 255, 159, 0.1);
+}
+
+#schermataVittoria button:hover {
+  background: rgba(0, 255, 159, 0.18);
+  box-shadow: 0 0 18px var(--green-glow);
+  border-color: var(--green);
+}
+
+/* ── Legend (optional — for reference) ── */
+.legend {
+  display: flex;
+  gap: 20px;
+  font-size: 0.72rem;
+  color: var(--text-dim);
+  letter-spacing: 0.05em;
+  margin-top: 4px;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.legend-dot.green  { background: var(--green); box-shadow: 0 0 6px var(--green-glow); }
+.legend-dot.red    { background: var(--red);   box-shadow: 0 0 6px var(--red-glow); }
+.legend-dot.yellow { background: var(--yellow); box-shadow: 0 0 6px var(--yellow-glow); }
+.legend-dot.blue   { background: var(--blue); }
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--border-glow); }
+
+/* ── Focus outline ── */
+button:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: 2px;
+}
+
+/* ── Cronometro ── */
+#cronometro {
+  font-family: var(--font-ui);
+  color: var(--cyan);
+  letter-spacing: 0.15em;
+  margin-bottom: 12px;
+}
+
+#warningPercorso {
+  display: none;
+  color: var(--yellow);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  margin-bottom: 10px;
+}
